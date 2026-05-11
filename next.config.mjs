@@ -8,8 +8,6 @@ const withPWA = nextPWA({
 const nextConfig = {
   turbopack: {},
   
-  allowedDevOrigins: ['192.168.100.4'],
-
   typescript: {
     ignoreBuildErrors: true,
   },
