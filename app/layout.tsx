@@ -12,6 +12,19 @@ const inter = Inter({
 export const metadata: Metadata = {
   title: "SmartAgenda - Sistema de Reservas",
   description: "Sistema de gestión de reservas de transporte corporativo",
+
+  manifest: "/manifest.json",
+
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "SmartAgenda",
+  },
+
+  formatDetection: {
+    telephone: false,
+  },
+
   icons: {
     icon: [
       { url: "/preload.png", media: "(prefers-color-scheme: light)" },
@@ -49,6 +62,7 @@ export default function RootLayout({
         >
           {children}
         </ThemeProvider>
+
         {process.env.NODE_ENV === "production" && <Analytics />}
       </body>
     </html>
