@@ -43,11 +43,17 @@ export async function POST(req: Request) {
 
   response.cookies.set({
     name: "pasajero_session",
-    value: JSON.stringify({ id: data.auth.id, rut: data.auth.rut }),
+    value: JSON.stringify({
+      id: data.auth.id,
+      rut: data.auth.rut,
+    }),
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
+
+    // 90 días
+    maxAge: 60 * 60 * 24 * 90,
   });
 
   return response;

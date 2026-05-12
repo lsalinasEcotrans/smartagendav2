@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
@@ -59,6 +59,14 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [appState, setAppState] = useState<AppState>("login");
   const [rutForActivation, setRutForActivation] = useState("");
+
+  useEffect(() => {
+    const user = localStorage.getItem("pasajero_info");
+
+    if (user) {
+      router.replace("/dashboard");
+    }
+  }, [router]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
