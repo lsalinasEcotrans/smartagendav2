@@ -18,6 +18,7 @@ import {
   LayoutGrid,
   AlertCircle,
   Zap,
+  Hourglass,
 } from "lucide-react";
 
 import { Card, CardContent } from "@/components/ui/card";
@@ -35,9 +36,10 @@ import {
 import { cn } from "@/lib/utils";
 
 // ===============================
-// TYPES - Adaptados a la respuesta de API
+// TYPES - Soporta ambos tipos de reserva
 // ===============================
-interface ReservaAPI {
+interface ReservaAdvanced {
+  reservationId: number;
   pickupDueTime: string;
   pickup: {
     address: { text: string };
@@ -48,11 +50,36 @@ interface ReservaAPI {
     type: "Destination";
   };
   name: string;
-  archivedBooking: {
-    originalAutoID: number;
-    reason: "Cancelled" | "Completed" | "NoShow" | "Pending";
+  status: "Advanced";
+  type: "advanced";
+  bookingReference?: string;
+  booking?: {
+    id: number;
+    bookingType: string;
   };
 }
+
+interface ReservaArchived {
+  reservationId: number;
+  pickupDueTime: string;
+  pickup: {
+    address: { text: string };
+    type: "Pickup";
+  };
+  destination: {
+    address: { text: string };
+    type: "Destination";
+  };
+  name: string;
+  status: "Completed" | "Cancelled" | "NoShow";
+  type: "archived";
+  archivedBooking?: {
+    originalAutoID: number;
+    reason: string;
+  };
+}
+
+type Reserva = ReservaAdvanced | ReservaArchived;
 
 interface ApiResponse {
   ok: boolean;
@@ -62,7 +89,11 @@ interface ApiResponse {
   to: string;
   paginas_procesadas: number;
   total: number;
-  reservas: ReservaAPI[];
+  reservas_por_tipo: {
+    advanced: number;
+    archived: number;
+  };
+  reservas: Reserva[];
 }
 
 // ===============================
@@ -83,20 +114,84 @@ function getPasajeroInfo() {
   }
 }
 
-// Mapear reason a estado visual
-const getStatusFromReason = (
-  reason: string,
-): "cancelada" | "completada" | "pendiente" | "no_show" => {
-  const map: Record<
-    string,
-    "cancelada" | "completada" | "pendiente" | "no_show"
-  > = {
-    Cancelled: "cancelada",
-    Completed: "completada",
-    Pending: "pendiente",
-    NoShow: "no_show",
+// ===============================
+// TYPE GUARDS
+// ===============================
+function isReservaAdvanced(reserva: Reserva): reserva is ReservaAdvanced {
+  return reserva.type === "advanced";
+}
+
+function isReservaArchived(reserva: Reserva): reserva is ReservaArchived {
+  return reserva.type === "archived";
+}
+
+// ===============================
+// MAPEOS DE ESTADO
+// ===============================
+const getStatusConfig = (reserva: Reserva) => {
+  const baseConfig = {
+    pendiente: {
+      label: "Pendiente",
+      dotColor: "bg-amber-500",
+      textColor: "text-amber-400",
+      bgColor: "bg-amber-500/10",
+      icon: Hourglass,
+    },
+    completada: {
+      label: "Completada",
+      dotColor: "bg-emerald-500",
+      textColor: "text-emerald-400",
+      bgColor: "bg-emerald-500/10",
+      icon: CheckCircle2,
+    },
+    cancelada: {
+      label: "Cancelada",
+      dotColor: "bg-red-500",
+      textColor: "text-red-400",
+      bgColor: "bg-red-500/10",
+      icon: AlertCircle,
+    },
+    no_show: {
+      label: "No presentado",
+      dotColor: "bg-slate-500",
+      textColor: "text-slate-400",
+      bgColor: "bg-slate-500/10",
+      icon: Zap,
+    },
   };
-  return map[reason] || "pendiente";
+
+  if (isReservaAdvanced(reserva)) {
+    // Advanced siempre es pendiente
+    return baseConfig.pendiente;
+  }
+
+  if (isReservaArchived(reserva)) {
+    const archivedStatus = reserva.status.toLowerCase();
+    if (archivedStatus === "completed") {
+      return baseConfig.completada;
+    } else if (archivedStatus === "cancelled") {
+      return baseConfig.cancelada;
+    } else if (archivedStatus === "noshow") {
+      return baseConfig.no_show;
+    }
+  }
+
+  return baseConfig.pendiente;
+};
+
+const getStatusKey = (reserva: Reserva): string => {
+  if (isReservaAdvanced(reserva)) {
+    return "pendiente";
+  }
+
+  if (isReservaArchived(reserva)) {
+    const reason = reserva.status.toLowerCase();
+    if (reason === "completed") return "completada";
+    if (reason === "cancelled") return "cancelada";
+    if (reason === "noshow") return "no_show";
+  }
+
+  return "pendiente";
 };
 
 // ===============================
@@ -157,58 +252,89 @@ function StatCard({
 }
 
 // ===============================
+// TITULO DE SECCION
+// ===============================
+function SectionTitle({ type }: { type: "advanced" | "archived" }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3 }}
+      className="mt-8 mb-4 pt-4 border-t border-border/30"
+    >
+      <div className="flex items-center gap-3">
+        <div
+          className={cn(
+            "flex h-8 w-8 items-center justify-center rounded-lg",
+            type === "advanced" ? "bg-amber-500/20" : "bg-slate-500/20",
+          )}
+        >
+          {type === "advanced" ? (
+            <Hourglass className="h-4 w-4 text-amber-400" />
+          ) : (
+            <CheckCircle2 className="h-4 w-4 text-slate-400" />
+          )}
+        </div>
+        <h3 className="text-lg font-semibold">
+          {type === "advanced" ? "Próximas Reservas" : "Historial de Viajes"}
+        </h3>
+        <span
+          className={cn(
+            "text-xs px-2.5 py-1 rounded-full font-medium ml-auto",
+            type === "advanced"
+              ? "bg-emerald-500/20 text-emerald-700 border border-emerald-500/30"
+              : "bg-secondary text-muted-foreground border border-border/50",
+          )}
+        >
+          {type === "advanced" ? "Reservas Activas" : "Completadas/Canceladas"}
+        </span>
+      </div>
+      <p className="text-sm text-muted-foreground mt-1">
+        {type === "advanced"
+          ? "Reservas creadas en Autocab pendientes de realizarse"
+          : "Viajes que ya han sido completados o cancelados"}
+      </p>
+    </motion.div>
+  );
+}
+
+// ===============================
+// BADGE DE TIPO
+// ===============================
+function TipoBadge({ reserva }: { reserva: Reserva }) {
+  if (isReservaAdvanced(reserva)) {
+    return (
+      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-500/20 text-blue-400 text-xs font-semibold">
+        <Hourglass className="h-3 w-3" />
+        Pendiente
+      </div>
+    );
+  }
+
+  return (
+    <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-500/20 text-slate-400 text-xs font-semibold">
+      <CheckCircle2 className="h-3 w-3" />
+      Archivada
+    </div>
+  );
+}
+
+// ===============================
 // RESERVA CARD - MEJORADA
 // ===============================
-function ReservaCard({
-  reserva,
-  index,
-}: {
-  reserva: ReservaAPI;
-  index: number;
-}) {
-  const status = getStatusFromReason(reserva.archivedBooking.reason);
-
-  const statusConfig = {
-    completada: {
-      label: "Completada",
-      dotColor: "bg-emerald-500",
-      textColor: "text-emerald-400",
-      bgColor: "bg-emerald-500/10",
-      icon: CheckCircle2,
-    },
-    pendiente: {
-      label: "Pendiente",
-      dotColor: "bg-amber-500",
-      textColor: "text-amber-400",
-      bgColor: "bg-amber-500/10",
-      icon: Clock,
-    },
-    cancelada: {
-      label: "Cancelada",
-      dotColor: "bg-red-500",
-      textColor: "text-red-400",
-      bgColor: "bg-red-500/10",
-      icon: AlertCircle,
-    },
-    no_show: {
-      label: "No presentado",
-      dotColor: "bg-slate-500",
-      textColor: "text-slate-400",
-      bgColor: "bg-slate-500/10",
-      icon: Zap,
-    },
-  };
-
-  const statusInfo = statusConfig[status] || statusConfig.pendiente;
-  const StatusIcon = statusInfo.icon;
+function ReservaCard({ reserva, index }: { reserva: Reserva; index: number }) {
+  const statusConfig = getStatusConfig(reserva);
+  const StatusIcon = statusConfig.icon;
 
   const pickupTime = new Date(reserva.pickupDueTime);
   const isToday = new Date().toDateString() === pickupTime.toDateString();
-  const isUpcoming =
-    pickupTime > new Date() && status !== "cancelada" && status !== "no_show";
+  const isUpcoming = pickupTime > new Date() && isReservaAdvanced(reserva);
 
   // Extraer nombre del pasajero
   const pasajeroName = reserva.name.split("/")[0]?.trim() || "Pasajero";
+
+  // ID único de la reserva
+  const reservationId = reserva.reservationId;
 
   return (
     <motion.div
@@ -235,34 +361,40 @@ function ReservaCard({
           )}
 
           <div className="p-5 space-y-4">
-            {/* Header row - Booking ID, Status, Passenger */}
+            {/* Header row */}
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-center gap-3 flex-1 min-w-0">
-                {/* Booking ID como badge principal */}
+                {/* Reservation ID */}
                 <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-secondary/70 border border-border/50">
                   <Hash className="h-4 w-4 text-muted-foreground shrink-0" />
                   <span className="text-sm font-mono font-semibold">
-                    {reserva.archivedBooking.originalAutoID}
+                    {reservationId}
                   </span>
                 </div>
+
+                {/* Tipo de reserva */}
+                <TipoBadge reserva={reserva} />
 
                 {/* Status indicator */}
                 <div
                   className={cn(
                     "flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg",
-                    statusInfo.bgColor,
+                    statusConfig.bgColor,
                   )}
                 >
                   <span
-                    className={cn("w-2 h-2 rounded-full", statusInfo.dotColor)}
+                    className={cn(
+                      "w-2 h-2 rounded-full",
+                      statusConfig.dotColor,
+                    )}
                   />
                   <span
                     className={cn(
                       "text-xs font-semibold",
-                      statusInfo.textColor,
+                      statusConfig.textColor,
                     )}
                   >
-                    {statusInfo.label}
+                    {statusConfig.label}
                   </span>
                 </div>
               </div>
@@ -275,7 +407,7 @@ function ReservaCard({
               </div>
             </div>
 
-            {/* Date and time - Destacado */}
+            {/* Date and time */}
             <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 rounded-lg bg-secondary/40 border border-border/30">
               <div className="flex items-center gap-2 text-sm font-medium">
                 <CalendarDays className="h-4 w-4 text-blue-400 shrink-0" />
@@ -289,7 +421,7 @@ function ReservaCard({
               </div>
             </div>
 
-            {/* Route - Mejorado con diseño visual */}
+            {/* Route */}
             <div className="space-y-2">
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
                 Ruta
@@ -333,6 +465,16 @@ function ReservaCard({
                 </div>
               </div>
             </div>
+
+            {/* Booking Reference (solo para Advanced) */}
+            {isReservaAdvanced(reserva) && reserva.bookingReference && (
+              <div className="text-xs text-muted-foreground bg-secondary/30 px-3 py-2 rounded-lg border border-border/30">
+                Referencia:{" "}
+                <span className="font-mono font-semibold">
+                  {reserva.bookingReference}
+                </span>
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -445,12 +587,12 @@ function LoadingSkeleton() {
 }
 
 // ===============================
-// PAGE - VERSIÓN MEJORADA
+// PAGE - VERSIÓN CON SECCIONES
 // ===============================
 export default function MisReservasPage() {
   const [authId, setAuthId] = useState<number | null>(null);
   const [filter, setFilter] = useState<
-    "todas" | "completada" | "cancelada" | "pendiente"
+    "todas" | "pendiente" | "completada" | "cancelada"
   >("todas");
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -469,22 +611,32 @@ export default function MisReservasPage() {
     { refreshInterval: 30000 },
   );
 
+  // Las reservas ya vienen ordenadas del backend
+  // Advanced primero (por fecha ascendente), luego Archived (por fecha ascendente)
   const processedReservas = useMemo(() => {
     if (!data?.reservas) return [];
-    // Ordenar por fecha más reciente primero
-    return [...data.reservas].sort((a, b) => {
-      const dateA = new Date(a.pickupDueTime).getTime();
-      const dateB = new Date(b.pickupDueTime).getTime();
-      return dateB - dateA;
-    });
+    return [...data.reservas];
   }, [data?.reservas]);
 
   const filteredReservas = useMemo(() => {
     if (filter === "todas") return processedReservas;
-    return processedReservas.filter(
-      (r) => getStatusFromReason(r.archivedBooking.reason) === filter,
-    );
+
+    return processedReservas.filter((r) => {
+      const statusKey = getStatusKey(r);
+      return statusKey === filter;
+    });
   }, [processedReservas, filter]);
+
+  // Separar por tipo para mostrar con títulos
+  const advancedReservas = useMemo(
+    () => filteredReservas.filter((r) => r.type === "advanced"),
+    [filteredReservas],
+  );
+
+  const archivedReservas = useMemo(
+    () => filteredReservas.filter((r) => r.type === "archived"),
+    [filteredReservas],
+  );
 
   const totalPages = Math.ceil(filteredReservas.length / ITEMS_PER_PAGE);
   const paginatedReservas = useMemo(() => {
@@ -495,15 +647,12 @@ export default function MisReservasPage() {
   const stats = useMemo(() => {
     const reservas = processedReservas;
     return {
-      completadas: reservas.filter(
-        (r) => getStatusFromReason(r.archivedBooking.reason) === "completada",
-      ).length,
-      pendientes: reservas.filter(
-        (r) => getStatusFromReason(r.archivedBooking.reason) === "pendiente",
-      ).length,
-      canceladas: reservas.filter(
-        (r) => getStatusFromReason(r.archivedBooking.reason) === "cancelada",
-      ).length,
+      pendientes: reservas.filter((r) => getStatusKey(r) === "pendiente")
+        .length,
+      completadas: reservas.filter((r) => getStatusKey(r) === "completada")
+        .length,
+      canceladas: reservas.filter((r) => getStatusKey(r) === "cancelada")
+        .length,
       total: reservas.length,
     };
   }, [processedReservas]);
@@ -534,7 +683,7 @@ export default function MisReservasPage() {
         </motion.div>
 
         {/* Stats Grid */}
-        {!isLoading && stats.total > 0 && (
+        {/* {!isLoading && stats.total > 0 && (
           <motion.div
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
@@ -549,17 +698,17 @@ export default function MisReservasPage() {
               delay={0}
             />
             <StatCard
+              value={stats.pendientes}
+              label="Pendientes"
+              icon={Hourglass}
+              accentColor="bg-amber-500/20 text-amber-400"
+              delay={0.05}
+            />
+            <StatCard
               value={stats.completadas}
               label="Completados"
               icon={CheckCircle2}
               accentColor="bg-emerald-500/20 text-emerald-400"
-              delay={0.05}
-            />
-            <StatCard
-              value={stats.pendientes}
-              label="Pendientes"
-              icon={Clock}
-              accentColor="bg-amber-500/20 text-amber-400"
               delay={0.1}
             />
             <StatCard
@@ -570,7 +719,7 @@ export default function MisReservasPage() {
               delay={0.15}
             />
           </motion.div>
-        )}
+        )} */}
 
         {/* Filter + List */}
         <motion.div
@@ -581,29 +730,37 @@ export default function MisReservasPage() {
           <Tabs
             value={filter}
             onValueChange={(v) =>
-              setFilter(v as "todas" | "completada" | "cancelada" | "pendiente")
+              setFilter(v as "todas" | "pendiente" | "completada" | "cancelada")
             }
           >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-              <div className="flex items-center gap-3">
-                <LayoutGrid className="h-4 w-4 text-muted-foreground" />
-                <span className="text-sm font-medium">Tus viajes</span>
-                {!isLoading && (
-                  <span className="text-xs text-muted-foreground bg-secondary/50 px-2.5 py-1 rounded-full font-medium">
-                    {filteredReservas.length}
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-end gap-4 mb-6">
+              <TabsList className="bg-secondary/50 p-1 border border-border/30 flex items-center gap-1">
+                {/* Label fijo */}
+                <div className="flex items-center gap-2 px-3 mr-2">
+                  <LayoutGrid className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-sm font-medium whitespace-nowrap">
+                    Tus viajes
                   </span>
-                )}
-              </div>
-              <TabsList className="bg-secondary/50 p-1 border border-border/30">
+
+                  {!isLoading && (
+                    <span className="text-xs text-muted-foreground bg-background/70 px-2 py-0.5 rounded-full font-medium">
+                      {filteredReservas.length}
+                    </span>
+                  )}
+                </div>
+
                 <TabsTrigger value="todas" className="text-xs">
                   Todas
                 </TabsTrigger>
-                <TabsTrigger value="completada" className="text-xs">
-                  Completadas
-                </TabsTrigger>
+
                 <TabsTrigger value="pendiente" className="text-xs">
                   Pendientes
                 </TabsTrigger>
+
+                <TabsTrigger value="completada" className="text-xs">
+                  Completadas
+                </TabsTrigger>
+
                 <TabsTrigger value="cancelada" className="text-xs">
                   Canceladas
                 </TabsTrigger>
@@ -616,31 +773,76 @@ export default function MisReservasPage() {
               ) : paginatedReservas.length > 0 ? (
                 <>
                   <AnimatePresence mode="popLayout">
-                    <div className="space-y-3">
-                      {paginatedReservas.map((reserva, index) => (
-                        <ReservaCard
-                          key={`${reserva.archivedBooking.originalAutoID}-${index}`}
-                          reserva={reserva}
-                          index={index}
-                        />
-                      ))}
+                    <div>
+                      {/* Mostrar sección de Advanced si hay */}
+                      {advancedReservas.length > 0 && filter === "todas" && (
+                        <>
+                          <SectionTitle type="advanced" />
+                          <div className="space-y-3 mb-8">
+                            {advancedReservas
+                              .slice(0, ITEMS_PER_PAGE)
+                              .map((reserva, index) => (
+                                <ReservaCard
+                                  key={`${reserva.reservationId}-${index}`}
+                                  reserva={reserva}
+                                  index={index}
+                                />
+                              ))}
+                          </div>
+                        </>
+                      )}
+
+                      {/* Mostrar sección de Archived si hay */}
+                      {archivedReservas.length > 0 && filter === "todas" && (
+                        <>
+                          <SectionTitle type="archived" />
+                          <div className="space-y-3">
+                            {archivedReservas
+                              .slice(0, ITEMS_PER_PAGE)
+                              .map((reserva, index) => (
+                                <ReservaCard
+                                  key={`${reserva.reservationId}-${index}`}
+                                  reserva={reserva}
+                                  index={index + advancedReservas.length}
+                                />
+                              ))}
+                          </div>
+                        </>
+                      )}
+
+                      {/* Mostrar filtros específicos sin secciones */}
+                      {filter !== "todas" && (
+                        <div className="space-y-3">
+                          {paginatedReservas.map((reserva, index) => (
+                            <ReservaCard
+                              key={`${reserva.reservationId}-${index}`}
+                              reserva={reserva}
+                              index={index}
+                            />
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </AnimatePresence>
 
-                  <Pagination
-                    currentPage={currentPage}
-                    totalPages={totalPages}
-                    onPageChange={setCurrentPage}
-                  />
+                  {filter !== "todas" && (
+                    <>
+                      <Pagination
+                        currentPage={currentPage}
+                        totalPages={totalPages}
+                        onPageChange={setCurrentPage}
+                      />
 
-                  <p className="text-center text-xs text-muted-foreground mt-4">
-                    {(currentPage - 1) * ITEMS_PER_PAGE + 1} -{" "}
-                    {Math.min(
-                      currentPage * ITEMS_PER_PAGE,
-                      filteredReservas.length,
-                    )}{" "}
-                    de {filteredReservas.length}
-                  </p>
+                      <p className="text-center text-xs text-muted-foreground mt-4">
+                        {(currentPage - 1) * ITEMS_PER_PAGE + 1} -{" "}
+                        {Math.min(
+                          currentPage * ITEMS_PER_PAGE,
+                          filteredReservas.length,
+                        )}{" "}
+                        de {filteredReservas.length}
+                      </p>
+                    </>
+                  )}
                 </>
               ) : (
                 <Empty className="py-16 border border-border/50 rounded-xl bg-card/30">
@@ -653,10 +855,10 @@ export default function MisReservasPage() {
                       {filter === "todas"
                         ? "No tienes reservas registradas."
                         : `No hay reservas ${
-                            filter === "completada"
-                              ? "completadas"
-                              : filter === "pendiente"
-                                ? "pendientes"
+                            filter === "pendiente"
+                              ? "pendientes"
+                              : filter === "completada"
+                                ? "completadas"
                                 : "canceladas"
                           }.`}
                     </EmptyDescription>
