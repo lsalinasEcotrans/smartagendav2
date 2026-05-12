@@ -23,14 +23,14 @@ const turnoOptions = [
     href: "/dashboard/solicitar-reserva/turno-4x4",
     accent: "from-emerald-500/10 to-teal-500/10",
   },
-  {
-    id: "turno-7x7",
-    title: "Turno 7x7",
-    description: "7 días de trabajo, 7 días de descanso",
-    icon: Calendar,
-    href: "/dashboard/solicitar-reserva/turno-7x7",
-    accent: "from-amber-500/10 to-orange-500/10",
-  },
+  // {
+  //   id: "turno-7x7",
+  //   title: "Turno 7x7",
+  //   description: "7 días de trabajo, 7 días de descanso",
+  //   icon: Calendar,
+  //   href: "/dashboard/solicitar-reserva/turno-7x7",
+  //   accent: "from-amber-500/10 to-orange-500/10",
+  // },
 ];
 
 const containerVariants = {

@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { addDays, format, nextFriday } from "date-fns";
+import { useState, useRef } from "react";
+import { format, isBefore } from "date-fns";
 import { es } from "date-fns/locale";
 import useSWR from "swr";
 import { motion, AnimatePresence } from "framer-motion";
@@ -14,6 +14,8 @@ import {
   Phone,
   Mail,
   AlertCircle,
+  MapPin,
+  Car,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 
@@ -62,13 +64,26 @@ const itemVariants = {
   show: { opacity: 1, y: 0 },
 };
 
+type CalendarSection = "origen" | "destino" | null;
+
 export default function Turno4x4Page() {
   const router = useRouter();
-  const [fechaInicio, setFechaInicio] = useState<Date | undefined>();
+  const origenRef = useRef<HTMLDivElement>(null);
+  const destinoRef = useRef<HTMLDivElement>(null);
+  const resumenRef = useRef<HTMLDivElement>(null);
+
+  // Fechas
+  const [fechaOrigen, setFechaOrigen] = useState<Date | undefined>();
+  const [fechaDestino, setFechaDestino] = useState<Date | undefined>();
+
+  // Horas
   const [horaSubida, setHoraSubida] = useState("");
   const [horaBajada, setHoraBajada] = useState("");
+
+  // Estados
   const [loading, setLoading] = useState(false);
   const [recienGuardado, setRecienGuardado] = useState(false);
+  const [calendarAbierto, setCalendarAbierto] = useState<CalendarSection>(null);
 
   const pasajero = getPasajeroInfo();
   const authId = pasajero?.auth_id;
@@ -97,24 +112,32 @@ export default function Turno4x4Page() {
   );
 
   const reservaExistente = verificarData?.existe === true;
-  const fechaTermino = fechaInicio ? addDays(fechaInicio, 4) : undefined;
-  const rangoSeleccionado =
-    fechaInicio && fechaTermino
-      ? { from: fechaInicio, to: fechaTermino }
-      : undefined;
 
-  const viernesActual = format(nextFriday(new Date()), "dd 'de' MMMM yyyy", {
-    locale: es,
-  });
+  // Scroll a elemento cuando se abre calendar
+  const scrollToElement = (ref: React.RefObject<HTMLDivElement | null>) => {
+    setTimeout(() => {
+      ref.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+    }, 100);
+  };
 
   const handleGuardar = async () => {
-    if (!fechaInicio || !horaSubida || !horaBajada) {
-      toast.error("Debes completar fecha y horas");
+    // Validaciones
+    if (!fechaOrigen || !fechaDestino || !horaSubida || !horaBajada) {
+      toast.error("Debes completar todas las fechas y horas");
       return;
     }
 
     if (!pasajero?.auth_id || !pasajero?.grupo_numero) {
       toast.error("Sesión no válida");
+      return;
+    }
+
+    // Validar que destino sea después de origen
+    if (!isBefore(fechaOrigen, fechaDestino)) {
+      toast.error("La fecha de término debe ser posterior a la de inicio");
       return;
     }
 
@@ -125,7 +148,7 @@ export default function Turno4x4Page() {
       detalle_json: {
         subida: {
           fechas: {
-            inicio: format(fechaInicio, "yyyy-MM-dd"),
+            inicio: format(fechaOrigen, "yyyy-MM-dd"),
           },
           horas: {
             subida: horaSubida,
@@ -134,7 +157,7 @@ export default function Turno4x4Page() {
         },
         bajada: {
           fechas: {
-            termino: format(fechaTermino!, "yyyy-MM-dd"),
+            termino: format(fechaDestino, "yyyy-MM-dd"),
           },
           horas: {
             bajada: horaBajada,
@@ -354,141 +377,286 @@ export default function Turno4x4Page() {
             <Info className="h-5 w-5 text-info mt-0.5 shrink-0" />
             <div className="text-sm">
               <p className="font-medium text-foreground">
-                Selecciona tu fecha de inicio
+                ¿A qué hora el auto debe buscarte?
               </p>
               <p className="text-muted-foreground mt-1">
-                El rango de 4 días se calculará automáticamente desde la fecha
-                seleccionada.
+                Indica la fecha y hora en que el vehículo debe pasar por tu casa
+                para la subida, y la fecha y hora en que debe volver a dejarte
+                para la bajada.
               </p>
             </div>
           </CardContent>
         </Card>
       </motion.div>
 
-      {/* Main Form */}
+      {/* Main Form - Responsive Grid */}
       <motion.div variants={itemVariants}>
         <div className="grid gap-6 lg:grid-cols-2">
-          {/* Calendar */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg flex items-center gap-2">
-                <CalendarIcon className="h-5 w-5" />
-                Selecciona fecha de inicio
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="flex justify-center pb-6">
-              <Calendar
-                mode="range"
-                selected={rangoSeleccionado}
-                onSelect={(range) => {
-                  if (range?.from) setFechaInicio(range.from);
-                }}
-                locale={es}
-                disabled={(date) => date < new Date()}
-                className={cn(
-                  "rounded-lg border-0",
-                  "**:[[role=gridcell]]:h-11 **:[[role=gridcell]]:w-11",
-                  "[&_[role=gridcell]_button]:h-11 [&_[role=gridcell]_button]:w-11",
-                )}
-              />
-            </CardContent>
-          </Card>
-
-          {/* Form Fields */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg flex items-center gap-2">
-                <Clock className="h-5 w-5" />
-                Horarios
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              <div className="space-y-2">
-                <Label htmlFor="horaSubida">Hora de subida</Label>
-                <Input
-                  id="horaSubida"
-                  type="time"
-                  value={horaSubida}
-                  onChange={(e) => setHoraSubida(e.target.value)}
-                  className="h-12"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="horaBajada">Hora de bajada</Label>
-                <Input
-                  id="horaBajada"
-                  type="time"
-                  value={horaBajada}
-                  onChange={(e) => setHoraBajada(e.target.value)}
-                  className="h-12"
-                />
-              </div>
-
-              {/* Summary */}
-              <AnimatePresence>
-                {fechaInicio && (
-                  <motion.div
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: "auto" }}
-                    exit={{ opacity: 0, height: 0 }}
-                    className="rounded-lg border bg-secondary/50 p-4 space-y-3"
+          {/* === SUBIDA === */}
+          <div ref={origenRef}>
+            <Card className="border-2 border-primary/20">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Car className="h-5 w-5 text-primary" />
+                  Subida
+                </CardTitle>
+                <p className="text-xs text-muted-foreground font-normal mt-1">
+                  ¿Cuándo pasa el auto por ti?
+                </p>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {/* Botón Calendar Origen */}
+                <div className="relative">
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setCalendarAbierto(
+                        calendarAbierto === "origen" ? null : "origen",
+                      );
+                      scrollToElement(origenRef);
+                    }}
+                    className="w-full justify-start text-left font-normal h-11"
                   >
-                    <p className="text-sm font-medium">Resumen de tu reserva</p>
-                    <div className="grid gap-2 text-sm">
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">
-                          Fecha inicio:
-                        </span>
-                        <span className="font-medium">
-                          {format(fechaInicio, "dd 'de' MMMM yyyy", {
-                            locale: es,
-                          })}
-                        </span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">
-                          Fecha término:
-                        </span>
-                        <span className="font-medium">
-                          {fechaTermino
-                            ? format(fechaTermino, "dd 'de' MMMM yyyy", {
-                                locale: es,
-                              })
-                            : "—"}
-                        </span>
-                      </div>
-                      {horaSubida && (
-                        <div className="flex justify-between">
-                          <span className="text-muted-foreground">
-                            Hora subida:
-                          </span>
-                          <span className="font-medium">{horaSubida}</span>
-                        </div>
-                      )}
-                      {horaBajada && (
-                        <div className="flex justify-between">
-                          <span className="text-muted-foreground">
-                            Hora bajada:
-                          </span>
-                          <span className="font-medium">{horaBajada}</span>
-                        </div>
-                      )}
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    {fechaOrigen
+                      ? format(fechaOrigen, "dd 'de' MMMM yyyy", { locale: es })
+                      : "Selecciona fecha"}
+                  </Button>
 
-              <Button
-                onClick={handleGuardar}
-                disabled={loading || !fechaInicio || !horaSubida || !horaBajada}
-                className="w-full h-12"
-                size="lg"
-              >
-                {loading ? "Guardando..." : "Guardar Reserva"}
-              </Button>
-            </CardContent>
-          </Card>
+                  {/* Calendar Dropdown Origen */}
+                  <AnimatePresence>
+                    {calendarAbierto === "origen" && (
+                      <motion.div
+                        initial={{ opacity: 0, y: -10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -10 }}
+                        className="absolute z-50 mt-2 w-full bg-background border border-border rounded-lg shadow-lg p-4"
+                      >
+                        <Calendar
+                          mode="single"
+                          selected={fechaOrigen}
+                          onSelect={(date) => {
+                            setFechaOrigen(date);
+                            setCalendarAbierto(null);
+                          }}
+                          locale={es}
+                          disabled={(date) => date < new Date()}
+                          className="w-full"
+                        />
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+
+                {/* Input Hora Subida */}
+                <div className="space-y-2">
+                  <Label htmlFor="horaSubida" className="text-sm">
+                    Hora de subida
+                  </Label>
+                  <Input
+                    id="horaSubida"
+                    type="time"
+                    value={horaSubida}
+                    onChange={(e) => setHoraSubida(e.target.value)}
+                    onFocus={() => scrollToElement(origenRef)}
+                    className="h-11 text-base"
+                  />
+                </div>
+
+                {/* Resumen Origen */}
+                <AnimatePresence>
+                  {fechaOrigen && horaSubida && (
+                    <motion.div
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: "auto" }}
+                      exit={{ opacity: 0, height: 0 }}
+                      className="rounded-lg bg-primary/5 p-3 border border-primary/20"
+                    >
+                      <p className="text-xs font-medium text-primary mb-2">
+                        ✓ Subida confirmada
+                      </p>
+                      <p className="text-sm font-semibold text-foreground">
+                        {format(fechaOrigen, "dd 'de' MMMM", { locale: es })} a
+                        las {horaSubida}
+                      </p>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* === BAJADA === */}
+          <div ref={destinoRef}>
+            <Card className="border-2 border-success/20">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Car className="h-5 w-5 text-success" />
+                  Bajada
+                </CardTitle>
+                <p className="text-xs text-muted-foreground font-normal mt-1">
+                  ¿Cuándo regresa el auto por ti?
+                </p>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {/* Botón Calendar Destino */}
+                <div className="relative">
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setCalendarAbierto(
+                        calendarAbierto === "destino" ? null : "destino",
+                      );
+                      scrollToElement(destinoRef);
+                    }}
+                    className="w-full justify-start text-left font-normal h-11"
+                  >
+                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    {fechaDestino
+                      ? format(fechaDestino, "dd 'de' MMMM yyyy", {
+                          locale: es,
+                        })
+                      : "Selecciona fecha"}
+                  </Button>
+
+                  {/* Calendar Dropdown Destino */}
+                  <AnimatePresence>
+                    {calendarAbierto === "destino" && (
+                      <motion.div
+                        initial={{ opacity: 0, y: -10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -10 }}
+                        className="absolute z-50 mt-2 w-full bg-background border border-border rounded-lg shadow-lg p-4"
+                      >
+                        <Calendar
+                          mode="single"
+                          selected={fechaDestino}
+                          onSelect={(date) => {
+                            setFechaDestino(date);
+                            setCalendarAbierto(null);
+                          }}
+                          locale={es}
+                          disabled={(date) =>
+                            fechaOrigen
+                              ? date <= fechaOrigen
+                              : date < new Date()
+                          }
+                          className="w-full"
+                        />
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+
+                {/* Input Hora Bajada */}
+                <div className="space-y-2">
+                  <Label htmlFor="horaBajada" className="text-sm">
+                    Hora de bajada
+                  </Label>
+                  <Input
+                    id="horaBajada"
+                    type="time"
+                    value={horaBajada}
+                    onChange={(e) => setHoraBajada(e.target.value)}
+                    onFocus={() => scrollToElement(destinoRef)}
+                    className="h-11 text-base"
+                  />
+                </div>
+
+                {/* Resumen Destino */}
+                <AnimatePresence>
+                  {fechaDestino && horaBajada && (
+                    <motion.div
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: "auto" }}
+                      exit={{ opacity: 0, height: 0 }}
+                      className="rounded-lg bg-success/5 p-3 border border-success/20"
+                    >
+                      <p className="text-xs font-medium text-success mb-2">
+                        ✓ Bajada confirmada
+                      </p>
+                      <p className="text-sm font-semibold text-foreground">
+                        {format(fechaDestino, "dd 'de' MMMM", { locale: es })} a
+                        las {horaBajada}
+                      </p>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+
+        {/* Resumen General (Mobile friendly) */}
+        <AnimatePresence>
+          {fechaOrigen && fechaDestino && horaSubida && horaBajada && (
+            <motion.div
+              ref={resumenRef}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 10 }}
+              className="mt-6"
+            >
+              <Card className="border-success/30 bg-success/10 shadow-md">
+                <CardHeader>
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Car className="h-5 w-5 text-primary" />
+                    Resumen de tu reserva
+                  </CardTitle>
+                  <p className="text-xs text-muted-foreground font-normal mt-2">
+                    Horarios en que el auto pasará por ti
+                  </p>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    {/* Subida */}
+                    <div className="space-y-2 rounded-lg bg-white dark:bg-slate-100/70 p-3 border border-primary/20">
+                      <p className="text-xs text-primary uppercase tracking-wide font-semibold">
+                        Subida
+                      </p>
+                      <p className="text-sm font-semibold text-foreground">
+                        {format(fechaOrigen, "dd/MM/yyyy")}
+                      </p>
+                      <p className="text-xs font-medium text-foreground/80">
+                        {horaSubida} hrs
+                      </p>
+                    </div>
+
+                    {/* Bajada */}
+                    <div className="space-y-2 rounded-lg bg-white dark:bg-slate-100/70 p-3 border border-success/20">
+                      <p className="text-xs text-success uppercase tracking-wide font-semibold">
+                        Bajada
+                      </p>
+                      <p className="text-sm font-semibold text-foreground">
+                        {format(fechaDestino, "dd/MM/yyyy")}
+                      </p>
+                      <p className="text-xs font-medium text-foreground/80">
+                        {horaBajada} hrs
+                      </p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Button */}
+        <div className="mt-6">
+          <Button
+            onClick={handleGuardar}
+            disabled={
+              loading ||
+              !fechaOrigen ||
+              !fechaDestino ||
+              !horaSubida ||
+              !horaBajada
+            }
+            className="w-full h-12 text-base"
+            size="lg"
+          >
+            {loading ? "Guardando..." : "Confirmar Reserva"}
+          </Button>
         </div>
       </motion.div>
     </motion.div>

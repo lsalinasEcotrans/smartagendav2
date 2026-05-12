@@ -101,6 +101,15 @@ export default function DashboardLayout({
     return pathname.startsWith(href);
   };
 
+  // Toggle tema de forma segura
+  const toggleTheme = () => {
+    if (theme === "dark") {
+      setTheme("light");
+    } else {
+      setTheme("dark");
+    }
+  };
+
   return (
     <div className="min-h-screen bg-background">
       <Toaster position="top-center" richColors />
@@ -206,24 +215,25 @@ export default function DashboardLayout({
 
                 <div className="p-4 border-t border-sidebar-border">
                   {/* Theme Toggle */}
-                  <Button
-                    variant="outline"
-                    onClick={() =>
-                      setTheme(theme === "dark" ? "light" : "dark")
-                    }
-                    className="w-full justify-start text-muted-foreground hover:text-sidebar-foreground mb-3"
-                  >
-                    {mounted && (
-                      <>
-                        {theme === "dark" ? (
+                  {mounted && (
+                    <Button
+                      variant="outline"
+                      onClick={toggleTheme}
+                      className="w-full justify-start text-muted-foreground hover:text-sidebar-foreground mb-3"
+                    >
+                      {theme === "dark" ? (
+                        <>
                           <Sun className="mr-2 h-4 w-4" />
-                        ) : (
+                          Modo claro
+                        </>
+                      ) : (
+                        <>
                           <Moon className="mr-2 h-4 w-4" />
-                        )}
-                        {theme === "dark" ? "Modo claro" : "Modo oscuro"}
-                      </>
-                    )}
-                  </Button>
+                          Modo oscuro
+                        </>
+                      )}
+                    </Button>
+                  )}
 
                   <div className="flex items-center gap-3 mb-3">
                     <Avatar className="h-10 w-10">
@@ -277,22 +287,25 @@ export default function DashboardLayout({
 
         <div className="p-4 border-t border-sidebar-border">
           {/* Theme Toggle */}
-          <Button
-            variant="outline"
-            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-            className="w-full justify-start text-muted-foreground hover:text-sidebar-foreground mb-3"
-          >
-            {mounted && (
-              <>
-                {theme === "dark" ? (
+          {mounted && (
+            <Button
+              variant="outline"
+              onClick={toggleTheme}
+              className="w-full justify-start text-muted-foreground hover:text-sidebar-foreground mb-3"
+            >
+              {theme === "dark" ? (
+                <>
                   <Sun className="mr-2 h-4 w-4" />
-                ) : (
+                  Modo claro
+                </>
+              ) : (
+                <>
                   <Moon className="mr-2 h-4 w-4" />
-                )}
-                {theme === "dark" ? "Modo claro" : "Modo oscuro"}
-              </>
-            )}
-          </Button>
+                  Modo oscuro
+                </>
+              )}
+            </Button>
+          )}
 
           <div className="flex items-center gap-3 mb-3">
             <Avatar className="h-10 w-10">

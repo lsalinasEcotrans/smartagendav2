@@ -13,11 +13,11 @@ import {
   ChevronLeft,
   ChevronRight,
   Hash,
-  Sunrise,
-  Sunset,
   MapPin,
   ArrowRight,
   LayoutGrid,
+  AlertCircle,
+  Zap,
 } from "lucide-react";
 
 import { Card, CardContent } from "@/components/ui/card";
@@ -35,24 +35,32 @@ import {
 import { cn } from "@/lib/utils";
 
 // ===============================
-// TYPES
+// TYPES - Adaptados a la respuesta de API
 // ===============================
 interface ReservaAPI {
-  id: number;
-  solicitante_auth_id: number;
-  tipo_turno: "H" | "4x4" | "7x7";
-  booking_id: number | null;
-  fecha_servicio: string | null;
-  jornada: "AM" | "PM" | null;
-  direccion_origen: string;
-  direccion_destino: string;
-  hora_turno: string | null;
-  estado_reserva: "confirmada" | "pendiente" | "cancelada";
+  pickupDueTime: string;
+  pickup: {
+    address: { text: string };
+    type: "Pickup";
+  };
+  destination: {
+    address: { text: string };
+    type: "Destination";
+  };
+  name: string;
+  archivedBooking: {
+    originalAutoID: number;
+    reason: "Cancelled" | "Completed" | "NoShow" | "Pending";
+  };
 }
 
 interface ApiResponse {
   ok: boolean;
   auth_id: number;
+  contacto: string;
+  from: string;
+  to: string;
+  paginas_procesadas: number;
   total: number;
   reservas: ReservaAPI[];
 }
@@ -74,6 +82,22 @@ function getPasajeroInfo() {
     return null;
   }
 }
+
+// Mapear reason a estado visual
+const getStatusFromReason = (
+  reason: string,
+): "cancelada" | "completada" | "pendiente" | "no_show" => {
+  const map: Record<
+    string,
+    "cancelada" | "completada" | "pendiente" | "no_show"
+  > = {
+    Cancelled: "cancelada",
+    Completed: "completada",
+    Pending: "pendiente",
+    NoShow: "no_show",
+  };
+  return map[reason] || "pendiente";
+};
 
 // ===============================
 // STAT CARD
@@ -97,26 +121,28 @@ function StatCard({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, delay }}
     >
-      <Card className="relative overflow-hidden border border-border/50 bg-card/50 backdrop-blur-sm">
-        <CardContent className="p-5">
+      <Card className="relative overflow-hidden border border-border/50 bg-linear-to-br from-card/80 to-card/40 backdrop-blur-sm hover:border-border transition-colors">
+        <CardContent className="p-6">
           <div className="flex items-center gap-4">
             <div
               className={cn(
-                "flex h-10 w-10 items-center justify-center rounded-lg",
+                "flex h-12 w-12 items-center justify-center rounded-xl transition-transform hover:scale-110",
                 accentColor,
               )}
             >
-              <Icon className="h-5 w-5 text-foreground" />
+              <Icon className="h-6 w-6 text-foreground" />
             </div>
             <div>
               <p
                 className={cn(
-                  "text-2xl font-semibold tracking-tight tabular-nums",
+                  "text-3xl font-semibold tracking-tight tabular-nums",
                   accentColor.includes("emerald")
                     ? "text-emerald-400"
                     : accentColor.includes("amber")
                       ? "text-amber-400"
-                      : "text-blue-400",
+                      : accentColor.includes("red")
+                        ? "text-red-400"
+                        : "text-blue-400",
                 )}
               >
                 {value}
@@ -131,7 +157,7 @@ function StatCard({
 }
 
 // ===============================
-// RESERVA CARD
+// RESERVA CARD - MEJORADA
 // ===============================
 function ReservaCard({
   reserva,
@@ -140,39 +166,49 @@ function ReservaCard({
   reserva: ReservaAPI;
   index: number;
 }) {
+  const status = getStatusFromReason(reserva.archivedBooking.reason);
+
   const statusConfig = {
-    confirmada: {
-      label: "Confirmada",
-      dotColor: "bg-emerald-500/10",
+    completada: {
+      label: "Completada",
+      dotColor: "bg-emerald-500",
       textColor: "text-emerald-400",
+      bgColor: "bg-emerald-500/10",
+      icon: CheckCircle2,
     },
     pendiente: {
       label: "Pendiente",
       dotColor: "bg-amber-500",
       textColor: "text-amber-400",
+      bgColor: "bg-amber-500/10",
+      icon: Clock,
     },
     cancelada: {
       label: "Cancelada",
       dotColor: "bg-red-500",
       textColor: "text-red-400",
+      bgColor: "bg-red-500/10",
+      icon: AlertCircle,
+    },
+    no_show: {
+      label: "No presentado",
+      dotColor: "bg-slate-500",
+      textColor: "text-slate-400",
+      bgColor: "bg-slate-500/10",
+      icon: Zap,
     },
   };
 
-  const tipoConfig: Record<string, { label: string; bg: string }> = {
-    H: { label: "Horario", bg: "bg-blue-500/20 text-blue-400" },
-    "4x4": { label: "4x4", bg: "bg-cyan-500/20 text-cyan-400" },
-    "7x7": { label: "7x7", bg: "bg-teal-500/20 text-teal-400" },
-  };
+  const statusInfo = statusConfig[status] || statusConfig.pendiente;
+  const StatusIcon = statusInfo.icon;
 
-  const status = statusConfig[reserva.estado_reserva] || statusConfig.pendiente;
-  const tipo = tipoConfig[reserva.tipo_turno] || tipoConfig.H;
-  const hasBooking = reserva.booking_id !== null;
+  const pickupTime = new Date(reserva.pickupDueTime);
+  const isToday = new Date().toDateString() === pickupTime.toDateString();
+  const isUpcoming =
+    pickupTime > new Date() && status !== "cancelada" && status !== "no_show";
 
-  const formatHora = (hora: string | null) => {
-    if (!hora) return null;
-    const parts = hora.split(":");
-    return `${parts[0]}:${parts[1]}`;
-  };
+  // Extraer nombre del pasajero
+  const pasajeroName = reserva.name.split("/")[0]?.trim() || "Pasajero";
 
   return (
     <motion.div
@@ -181,122 +217,120 @@ function ReservaCard({
       transition={{ duration: 0.25, delay: index * 0.03 }}
       layout
     >
-      <Card className="group relative overflow-hidden border border-border/50 bg-card/30 backdrop-blur-sm hover:bg-card/50 hover:border-border transition-all duration-200">
+      <Card
+        className={cn(
+          "group relative overflow-hidden border backdrop-blur-sm transition-all duration-200",
+          isUpcoming
+            ? "bg-linear-to-br from-blue-500/5 to-cyan-500/5 border-blue-500/30 hover:border-blue-500/60"
+            : "bg-card/30 border-border/50 hover:border-border/80",
+          isToday && "ring-1 ring-amber-500/30",
+        )}
+      >
         <CardContent className="p-0">
-          {/* Main content */}
-          <div className="p-5">
-            {/* Header row */}
-            <div className="flex items-start justify-between gap-4 mb-4">
-              <div className="flex items-center gap-3">
-                {/* Type badge */}
-                <div
-                  className={cn(
-                    "px-3 py-1.5 rounded-lg text-sm font-medium",
-                    tipo.bg,
-                  )}
-                >
-                  {reserva.tipo_turno}
-                </div>
+          {/* Badge de hoy */}
+          {isToday && (
+            <div className="absolute top-0 right-0 px-3 py-1.5 bg-amber-500/20 border-l border-b border-amber-500/50 rounded-bl-lg">
+              <span className="text-xs font-semibold text-amber-300">Hoy</span>
+            </div>
+          )}
 
-                {/* Booking ID */}
-                <div className="flex items-center gap-2">
-                  {hasBooking ? (
-                    <span className="text-lg font-semibold tracking-tight flex items-center gap-1.5">
-                      <Hash className="h-4 w-4 text-muted-foreground" />
-                      {reserva.booking_id}
-                    </span>
-                  ) : (
-                    <span className="text-sm text-muted-foreground">
-                      Sin booking
-                    </span>
-                  )}
+          <div className="p-5 space-y-4">
+            {/* Header row - Booking ID, Status, Passenger */}
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-center gap-3 flex-1 min-w-0">
+                {/* Booking ID como badge principal */}
+                <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-secondary/70 border border-border/50">
+                  <Hash className="h-4 w-4 text-muted-foreground shrink-0" />
+                  <span className="text-sm font-mono font-semibold">
+                    {reserva.archivedBooking.originalAutoID}
+                  </span>
                 </div>
 
                 {/* Status indicator */}
-                <div className="flex items-center gap-1.5">
+                <div
+                  className={cn(
+                    "flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg",
+                    statusInfo.bgColor,
+                  )}
+                >
+                  <span
+                    className={cn("w-2 h-2 rounded-full", statusInfo.dotColor)}
+                  />
                   <span
                     className={cn(
-                      "w-2 h-2 rounded-full animate-pulse",
-                      status.dotColor,
+                      "text-xs font-semibold",
+                      statusInfo.textColor,
                     )}
-                  />
-                  <span className={cn("text-sm font-medium", status.textColor)}>
-                    {status.label}
+                  >
+                    {statusInfo.label}
                   </span>
                 </div>
               </div>
 
-              {/* Metadata badges */}
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-muted-foreground bg-secondary/50 px-2 py-1 rounded font-mono">
-                  ID: {reserva.id}
-                </span>
-                {reserva.jornada && (
-                  <span
-                    className={cn(
-                      "inline-flex items-center gap-1 text-xs px-2 py-1 rounded font-medium",
-                      reserva.jornada === "AM"
-                        ? "bg-amber-500/10 text-amber-400"
-                        : "bg-indigo-500/10 text-indigo-400",
-                    )}
-                  >
-                    {reserva.jornada === "AM" ? (
-                      <Sunrise className="h-3 w-3" />
-                    ) : (
-                      <Sunset className="h-3 w-3" />
-                    )}
-                    {reserva.jornada}
-                  </span>
-                )}
+              {/* Passenger name */}
+              <div className="text-right text-sm text-muted-foreground truncate">
+                <p className="text-xs font-medium text-foreground/70">
+                  {pasajeroName}
+                </p>
               </div>
             </div>
 
-            {/* Date and time */}
-            {(reserva.fecha_servicio || reserva.hora_turno) && (
-              <div className="flex items-center gap-4 mb-4 text-sm">
-                {reserva.fecha_servicio && (
-                  <div className="flex items-center gap-2 text-muted-foreground">
-                    <CalendarDays className="h-4 w-4" />
-                    <span>
-                      {format(
-                        new Date(reserva.fecha_servicio + "T12:00:00"),
-                        "EEE, d MMM yyyy",
-                        { locale: es },
-                      )}
-                    </span>
-                  </div>
-                )}
-                {reserva.hora_turno && (
-                  <div className="flex items-center gap-2 text-muted-foreground">
-                    <Clock className="h-4 w-4" />
-                    <span className="font-mono">
-                      {formatHora(reserva.hora_turno)}
-                    </span>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Route */}
-            <div className="flex items-center gap-3 p-3 rounded-lg bg-secondary/30">
-              <div className="flex items-center gap-2 flex-1 min-w-0">
-                <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-500/20">
-                  <MapPin className="h-3 w-3 text-emerald-400" />
-                </div>
-                <span className="text-sm truncate">
-                  {reserva.direccion_origen}
+            {/* Date and time - Destacado */}
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 rounded-lg bg-secondary/40 border border-border/30">
+              <div className="flex items-center gap-2 text-sm font-medium">
+                <CalendarDays className="h-4 w-4 text-blue-400 shrink-0" />
+                <span>
+                  {format(pickupTime, "EEE, d MMM yyyy", { locale: es })}
                 </span>
               </div>
+              <div className="flex items-center gap-2 text-sm font-medium">
+                <Clock className="h-4 w-4 text-cyan-400 shrink-0" />
+                <span className="font-mono">{format(pickupTime, "HH:mm")}</span>
+              </div>
+            </div>
 
-              <ArrowRight className="h-4 w-4 text-muted-foreground shrink-0" />
+            {/* Route - Mejorado con diseño visual */}
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                Ruta
+              </p>
+              <div className="relative">
+                {/* Línea conectora */}
+                <div className="absolute left-3 top-6 bottom-0 w-0.5 bg-linear-to-b from-emerald-500/50 to-blue-500/50" />
 
-              <div className="flex items-center gap-2 flex-1 min-w-0">
-                <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-500/20">
-                  <MapPin className="h-3 w-3 text-blue-400" />
+                {/* Pickup */}
+                <div className="flex gap-4 pb-4">
+                  <div className="relative shrink-0">
+                    <div className="w-6 h-6 rounded-full bg-emerald-500/20 border-2 border-emerald-500 flex items-center justify-center">
+                      <div className="w-2 h-2 rounded-full bg-emerald-400" />
+                    </div>
+                  </div>
+                  <div className="pt-1 flex-1 min-w-0">
+                    <p className="text-xs text-muted-foreground font-medium mb-1">
+                      Origen
+                    </p>
+                    <p className="text-sm font-medium wrap-break-word">
+                      {reserva.pickup.address.text}
+                    </p>
+                  </div>
                 </div>
-                <span className="text-sm truncate">
-                  {reserva.direccion_destino}
-                </span>
+
+                {/* Destination */}
+                <div className="flex gap-4">
+                  <div className="relative shrink-0">
+                    <div className="w-6 h-6 rounded-full bg-blue-500/20 border-2 border-blue-500 flex items-center justify-center">
+                      <div className="w-2 h-2 rounded-full bg-blue-400" />
+                    </div>
+                  </div>
+                  <div className="pt-1 flex-1 min-w-0">
+                    <p className="text-xs text-muted-foreground font-medium mb-1">
+                      Destino
+                    </p>
+                    <p className="text-sm font-medium wrap-break-word">
+                      {reserva.destination.address.text}
+                    </p>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -396,20 +430,13 @@ function LoadingSkeleton() {
           <CardContent className="p-5">
             <div className="flex items-start justify-between mb-4">
               <div className="flex items-center gap-3">
-                <Skeleton className="h-8 w-14 rounded-lg" />
-                <Skeleton className="h-5 w-24" />
-                <Skeleton className="h-5 w-20" />
+                <Skeleton className="h-8 w-24 rounded-lg" />
+                <Skeleton className="h-6 w-28 rounded-lg" />
               </div>
-              <div className="flex gap-2">
-                <Skeleton className="h-6 w-16 rounded" />
-                <Skeleton className="h-6 w-12 rounded" />
-              </div>
+              <Skeleton className="h-6 w-32 rounded" />
             </div>
-            <div className="flex items-center gap-4 mb-4">
-              <Skeleton className="h-4 w-32" />
-              <Skeleton className="h-4 w-16" />
-            </div>
-            <Skeleton className="h-14 w-full rounded-lg" />
+            <Skeleton className="h-16 w-full rounded-lg mb-4" />
+            <Skeleton className="h-24 w-full rounded-lg" />
           </CardContent>
         </Card>
       ))}
@@ -418,13 +445,13 @@ function LoadingSkeleton() {
 }
 
 // ===============================
-// PAGE
+// PAGE - VERSIÓN MEJORADA
 // ===============================
 export default function MisReservasPage() {
   const [authId, setAuthId] = useState<number | null>(null);
-  const [filter, setFilter] = useState<"todas" | "confirmada" | "pendiente">(
-    "todas",
-  );
+  const [filter, setFilter] = useState<
+    "todas" | "completada" | "cancelada" | "pendiente"
+  >("todas");
   const [currentPage, setCurrentPage] = useState(1);
 
   useEffect(() => {
@@ -444,17 +471,19 @@ export default function MisReservasPage() {
 
   const processedReservas = useMemo(() => {
     if (!data?.reservas) return [];
+    // Ordenar por fecha más reciente primero
     return [...data.reservas].sort((a, b) => {
-      if (a.booking_id === null && b.booking_id === null) return b.id - a.id;
-      if (a.booking_id === null) return 1;
-      if (b.booking_id === null) return -1;
-      return b.booking_id - a.booking_id;
+      const dateA = new Date(a.pickupDueTime).getTime();
+      const dateB = new Date(b.pickupDueTime).getTime();
+      return dateB - dateA;
     });
   }, [data?.reservas]);
 
   const filteredReservas = useMemo(() => {
     if (filter === "todas") return processedReservas;
-    return processedReservas.filter((r) => r.estado_reserva === filter);
+    return processedReservas.filter(
+      (r) => getStatusFromReason(r.archivedBooking.reason) === filter,
+    );
   }, [processedReservas, filter]);
 
   const totalPages = Math.ceil(filteredReservas.length / ITEMS_PER_PAGE);
@@ -466,10 +495,15 @@ export default function MisReservasPage() {
   const stats = useMemo(() => {
     const reservas = processedReservas;
     return {
-      confirmadas: reservas.filter((r) => r.estado_reserva === "confirmada")
-        .length,
-      pendientes: reservas.filter((r) => r.estado_reserva === "pendiente")
-        .length,
+      completadas: reservas.filter(
+        (r) => getStatusFromReason(r.archivedBooking.reason) === "completada",
+      ).length,
+      pendientes: reservas.filter(
+        (r) => getStatusFromReason(r.archivedBooking.reason) === "pendiente",
+      ).length,
+      canceladas: reservas.filter(
+        (r) => getStatusFromReason(r.archivedBooking.reason) === "cancelada",
+      ).length,
       total: reservas.length,
     };
   }, [processedReservas]);
@@ -481,19 +515,62 @@ export default function MisReservasPage() {
         <motion.div
           initial={{ opacity: 0, y: -12 }}
           animate={{ opacity: 1, y: 0 }}
-          className="flex items-center justify-between"
+          className="space-y-2"
         >
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">Reservas</h1>
-            <p className="text-sm text-muted-foreground mt-1">
-              Gestion y seguimiento de servicios de transporte
-            </p>
-          </div>
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            Actualizacion en vivo
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-3xl font-semibold tracking-tight">
+                Mis Reservas
+              </h1>
+              <p className="text-sm text-muted-foreground mt-2">
+                Gestiona y realiza seguimiento de tus servicios de transporte
+              </p>
+            </div>
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              Actualización en vivo
+            </div>
           </div>
         </motion.div>
+
+        {/* Stats Grid */}
+        {!isLoading && stats.total > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.1 }}
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+          >
+            <StatCard
+              value={stats.total}
+              label="Total de viajes"
+              icon={LayoutGrid}
+              accentColor="bg-blue-500/20 text-blue-400"
+              delay={0}
+            />
+            <StatCard
+              value={stats.completadas}
+              label="Completados"
+              icon={CheckCircle2}
+              accentColor="bg-emerald-500/20 text-emerald-400"
+              delay={0.05}
+            />
+            <StatCard
+              value={stats.pendientes}
+              label="Pendientes"
+              icon={Clock}
+              accentColor="bg-amber-500/20 text-amber-400"
+              delay={0.1}
+            />
+            <StatCard
+              value={stats.canceladas}
+              label="Cancelados"
+              icon={AlertCircle}
+              accentColor="bg-red-500/20 text-red-400"
+              delay={0.15}
+            />
+          </motion.div>
+        )}
 
         {/* Filter + List */}
         <motion.div
@@ -504,28 +581,31 @@ export default function MisReservasPage() {
           <Tabs
             value={filter}
             onValueChange={(v) =>
-              setFilter(v as "todas" | "confirmada" | "pendiente")
+              setFilter(v as "todas" | "completada" | "cancelada" | "pendiente")
             }
           >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
               <div className="flex items-center gap-3">
                 <LayoutGrid className="h-4 w-4 text-muted-foreground" />
-                <span className="text-sm font-medium">Mis viajes</span>
+                <span className="text-sm font-medium">Tus viajes</span>
                 {!isLoading && (
-                  <span className="text-xs text-muted-foreground bg-secondary/50 px-2 py-0.5 rounded">
+                  <span className="text-xs text-muted-foreground bg-secondary/50 px-2.5 py-1 rounded-full font-medium">
                     {filteredReservas.length}
                   </span>
                 )}
               </div>
-              <TabsList className="bg-secondary/50 p-1">
+              <TabsList className="bg-secondary/50 p-1 border border-border/30">
                 <TabsTrigger value="todas" className="text-xs">
                   Todas
                 </TabsTrigger>
-                <TabsTrigger value="confirmada" className="text-xs">
-                  Confirmadas
+                <TabsTrigger value="completada" className="text-xs">
+                  Completadas
                 </TabsTrigger>
                 <TabsTrigger value="pendiente" className="text-xs">
                   Pendientes
+                </TabsTrigger>
+                <TabsTrigger value="cancelada" className="text-xs">
+                  Canceladas
                 </TabsTrigger>
               </TabsList>
             </div>
@@ -539,7 +619,7 @@ export default function MisReservasPage() {
                     <div className="space-y-3">
                       {paginatedReservas.map((reserva, index) => (
                         <ReservaCard
-                          key={`${reserva.id}-${reserva.booking_id ?? "pending"}`}
+                          key={`${reserva.archivedBooking.originalAutoID}-${index}`}
                           reserva={reserva}
                           index={index}
                         />
@@ -553,7 +633,7 @@ export default function MisReservasPage() {
                     onPageChange={setCurrentPage}
                   />
 
-                  <p className="text-center text-xs text-muted-foreground mt-3">
+                  <p className="text-center text-xs text-muted-foreground mt-4">
                     {(currentPage - 1) * ITEMS_PER_PAGE + 1} -{" "}
                     {Math.min(
                       currentPage * ITEMS_PER_PAGE,
@@ -572,7 +652,13 @@ export default function MisReservasPage() {
                     <EmptyDescription className="text-sm">
                       {filter === "todas"
                         ? "No tienes reservas registradas."
-                        : `No hay reservas ${filter === "confirmada" ? "confirmadas" : "pendientes"}.`}
+                        : `No hay reservas ${
+                            filter === "completada"
+                              ? "completadas"
+                              : filter === "pendiente"
+                                ? "pendientes"
+                                : "canceladas"
+                          }.`}
                     </EmptyDescription>
                   </EmptyHeader>
                 </Empty>
