@@ -13,8 +13,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Hash,
-  MapPin,
-  ArrowRight,
   LayoutGrid,
   AlertCircle,
   Zap,
@@ -22,7 +20,6 @@ import {
 } from "lucide-react";
 
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -36,7 +33,7 @@ import {
 import { cn } from "@/lib/utils";
 
 // ===============================
-// TYPES - Soporta ambos tipos de reserva
+// TYPES
 // ===============================
 interface ReservaAdvanced {
   reservationId: number;
@@ -161,7 +158,6 @@ const getStatusConfig = (reserva: Reserva) => {
   };
 
   if (isReservaAdvanced(reserva)) {
-    // Advanced siempre es pendiente
     return baseConfig.pendiente;
   }
 
@@ -195,63 +191,6 @@ const getStatusKey = (reserva: Reserva): string => {
 };
 
 // ===============================
-// STAT CARD
-// ===============================
-function StatCard({
-  value,
-  label,
-  icon: Icon,
-  accentColor,
-  delay = 0,
-}: {
-  value: number;
-  label: string;
-  icon: React.ElementType;
-  accentColor: string;
-  delay?: number;
-}) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, delay }}
-    >
-      <Card className="relative overflow-hidden border border-border/50 bg-linear-to-br from-card/80 to-card/40 backdrop-blur-sm hover:border-border transition-colors">
-        <CardContent className="p-6">
-          <div className="flex items-center gap-4">
-            <div
-              className={cn(
-                "flex h-12 w-12 items-center justify-center rounded-xl transition-transform hover:scale-110",
-                accentColor,
-              )}
-            >
-              <Icon className="h-6 w-6 text-foreground" />
-            </div>
-            <div>
-              <p
-                className={cn(
-                  "text-3xl font-semibold tracking-tight tabular-nums",
-                  accentColor.includes("emerald")
-                    ? "text-emerald-400"
-                    : accentColor.includes("amber")
-                      ? "text-amber-400"
-                      : accentColor.includes("red")
-                        ? "text-red-400"
-                        : "text-blue-400",
-                )}
-              >
-                {value}
-              </p>
-              <p className="text-sm text-muted-foreground">{label}</p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-    </motion.div>
-  );
-}
-
-// ===============================
 // TITULO DE SECCION
 // ===============================
 function SectionTitle({ type }: { type: "advanced" | "archived" }) {
@@ -260,80 +199,55 @@ function SectionTitle({ type }: { type: "advanced" | "archived" }) {
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3 }}
-      className="mt-8 mb-4 pt-4 border-t border-border/30"
+      className="mt-6 mb-4 pt-4 border-t border-border/30 first:mt-0 first:pt-0 first:border-t-0"
     >
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
         <div
           className={cn(
-            "flex h-8 w-8 items-center justify-center rounded-lg",
+            "flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-lg shrink-0",
             type === "advanced" ? "bg-amber-500/20" : "bg-slate-500/20",
           )}
         >
           {type === "advanced" ? (
-            <Hourglass className="h-4 w-4 text-amber-400" />
+            <Hourglass className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-amber-400" />
           ) : (
-            <CheckCircle2 className="h-4 w-4 text-slate-400" />
+            <CheckCircle2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-slate-400" />
           )}
         </div>
-        <h3 className="text-lg font-semibold">
+        <h3 className="text-base sm:text-lg font-semibold">
           {type === "advanced" ? "Próximas Reservas" : "Historial de Viajes"}
         </h3>
         <span
           className={cn(
-            "text-xs px-2.5 py-1 rounded-full font-medium ml-auto",
+            "text-[10px] sm:text-xs px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full font-medium ml-auto",
             type === "advanced"
-              ? "bg-emerald-500/20 text-emerald-700 border border-emerald-500/30"
+              ? "bg-emerald-400/20  dark:text-emerald-700 border border-emerald-500/30"
               : "bg-secondary text-muted-foreground border border-border/50",
           )}
         >
-          {type === "advanced" ? "Reservas Activas" : "Completadas/Canceladas"}
+          {type === "advanced" ? "ReservasActivas" : "Historial"}
         </span>
       </div>
-      <p className="text-sm text-muted-foreground mt-1">
+      <p className="text-xs sm:text-sm text-muted-foreground mt-1 ml-9 sm:ml-11">
         {type === "advanced"
-          ? "Reservas creadas en Autocab pendientes de realizarse"
-          : "Viajes que ya han sido completados o cancelados"}
+          ? "Reservas pendientes de realizarse"
+          : "Viajes completados o cancelados"}
       </p>
     </motion.div>
   );
 }
 
 // ===============================
-// BADGE DE TIPO
-// ===============================
-function TipoBadge({ reserva }: { reserva: Reserva }) {
-  if (isReservaAdvanced(reserva)) {
-    return (
-      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-500/20 text-blue-400 text-xs font-semibold">
-        <Hourglass className="h-3 w-3" />
-        Pendiente
-      </div>
-    );
-  }
-
-  return (
-    <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-500/20 text-slate-400 text-xs font-semibold">
-      <CheckCircle2 className="h-3 w-3" />
-      Archivada
-    </div>
-  );
-}
-
-// ===============================
-// RESERVA CARD - MEJORADA
+// RESERVA CARD - RESPONSIVE
 // ===============================
 function ReservaCard({ reserva, index }: { reserva: Reserva; index: number }) {
   const statusConfig = getStatusConfig(reserva);
-  const StatusIcon = statusConfig.icon;
 
   const pickupTime = new Date(reserva.pickupDueTime);
   const isToday = new Date().toDateString() === pickupTime.toDateString();
   const isUpcoming = pickupTime > new Date() && isReservaAdvanced(reserva);
 
-  // Extraer nombre del pasajero
   const pasajeroName = reserva.name.split("/")[0]?.trim() || "Pasajero";
-
-  // ID único de la reserva
   const reservationId = reserva.reservationId;
 
   return (
@@ -355,42 +269,42 @@ function ReservaCard({ reserva, index }: { reserva: Reserva; index: number }) {
         <CardContent className="p-0">
           {/* Badge de hoy */}
           {isToday && (
-            <div className="absolute top-0 right-0 px-3 py-1.5 bg-amber-500/20 border-l border-b border-amber-500/50 rounded-bl-lg">
-              <span className="text-xs font-semibold text-amber-300">Hoy</span>
+            <div className="absolute top-0 right-0 px-2 py-1 sm:px-3 sm:py-1.5 bg-amber-500/20 border-l border-b border-amber-500/50 rounded-bl-lg">
+              <span className="text-[10px] sm:text-xs font-semibold text-amber-300">
+                Hoy
+              </span>
             </div>
           )}
 
-          <div className="p-5 space-y-4">
-            {/* Header row */}
-            <div className="flex items-start justify-between gap-4">
-              <div className="flex items-center gap-3 flex-1 min-w-0">
+          <div className="p-3 sm:p-4 lg:p-5 space-y-3 sm:space-y-4">
+            {/* Header - Mobile first layout */}
+            <div className="space-y-2 sm:space-y-0 sm:flex sm:items-start sm:justify-between sm:gap-4">
+              {/* Left side - ID and badges */}
+              <div className="flex flex-wrap items-center gap-2">
                 {/* Reservation ID */}
-                <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-secondary/70 border border-border/50">
-                  <Hash className="h-4 w-4 text-muted-foreground shrink-0" />
-                  <span className="text-sm font-mono font-semibold">
+                <div className="flex items-center gap-1.5 px-2 py-1 sm:px-3 sm:py-1.5 rounded-lg bg-secondary/70 border border-border/50">
+                  <Hash className="h-3 w-3 sm:h-4 sm:w-4 text-muted-foreground shrink-0" />
+                  <span className="text-xs sm:text-sm font-mono font-semibold">
                     {reservationId}
                   </span>
                 </div>
 
-                {/* Tipo de reserva */}
-                <TipoBadge reserva={reserva} />
-
                 {/* Status indicator */}
                 <div
                   className={cn(
-                    "flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg",
+                    "flex items-center gap-1.5 px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg",
                     statusConfig.bgColor,
                   )}
                 >
                   <span
                     className={cn(
-                      "w-2 h-2 rounded-full",
+                      "w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full",
                       statusConfig.dotColor,
                     )}
                   />
                   <span
                     className={cn(
-                      "text-xs font-semibold",
+                      "text-[10px] sm:text-xs font-semibold",
                       statusConfig.textColor,
                     )}
                   >
@@ -399,66 +313,64 @@ function ReservaCard({ reserva, index }: { reserva: Reserva; index: number }) {
                 </div>
               </div>
 
-              {/* Passenger name */}
-              <div className="text-right text-sm text-muted-foreground truncate">
-                <p className="text-xs font-medium text-foreground/70">
-                  {pasajeroName}
-                </p>
+              {/* Passenger name - Right on desktop, below on mobile */}
+              <div className="text-xs sm:text-sm text-muted-foreground">
+                <p className="font-medium text-foreground/70"></p>
               </div>
             </div>
 
-            {/* Date and time */}
-            <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 rounded-lg bg-secondary/40 border border-border/30">
-              <div className="flex items-center gap-2 text-sm font-medium">
-                <CalendarDays className="h-4 w-4 text-blue-400 shrink-0" />
-                <span>
-                  {format(pickupTime, "EEE, d MMM yyyy", { locale: es })}
+            {/* Date and time - Responsive grid */}
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-row sm:items-center sm:gap-4 p-2.5 sm:p-3 lg:p-4 rounded-lg bg-secondary/40 border border-border/30">
+              <div className="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-medium">
+                <CalendarDays className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-blue-400 shrink-0" />
+                <span className="truncate">
+                  {format(pickupTime, "EEE, d MMM", { locale: es })}
                 </span>
               </div>
-              <div className="flex items-center gap-2 text-sm font-medium">
-                <Clock className="h-4 w-4 text-cyan-400 shrink-0" />
+              <div className="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-medium">
+                <Clock className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-cyan-400 shrink-0" />
                 <span className="font-mono">{format(pickupTime, "HH:mm")}</span>
               </div>
             </div>
 
-            {/* Route */}
+            {/* Route - Compact on mobile */}
             <div className="space-y-2">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+              <p className="text-[10px] sm:text-xs font-semibold text-muted-foreground uppercase tracking-wide">
                 Ruta
               </p>
               <div className="relative">
                 {/* Línea conectora */}
-                <div className="absolute left-3 top-6 bottom-0 w-0.5 bg-linear-to-b from-emerald-500/50 to-blue-500/50" />
+                <div className="absolute left-2.5 sm:left-3 top-5 sm:top-6 bottom-0 w-0.5 bg-linear-to-b from-emerald-500/50 to-blue-500/50" />
 
                 {/* Pickup */}
-                <div className="flex gap-4 pb-4">
+                <div className="flex gap-3 sm:gap-4 pb-3 sm:pb-4">
                   <div className="relative shrink-0">
-                    <div className="w-6 h-6 rounded-full bg-emerald-500/20 border-2 border-emerald-500 flex items-center justify-center">
-                      <div className="w-2 h-2 rounded-full bg-emerald-400" />
+                    <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-emerald-500/20 border-2 border-emerald-500 flex items-center justify-center">
+                      <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-400" />
                     </div>
                   </div>
-                  <div className="pt-1 flex-1 min-w-0">
-                    <p className="text-xs text-muted-foreground font-medium mb-1">
+                  <div className="pt-0.5 flex-1 min-w-0">
+                    <p className="text-[10px] sm:text-xs text-muted-foreground font-medium mb-0.5">
                       Origen
                     </p>
-                    <p className="text-sm font-medium wrap-break-word">
+                    <p className="text-xs sm:text-sm font-medium wrap-break-word">
                       {reserva.pickup.address.text}
                     </p>
                   </div>
                 </div>
 
                 {/* Destination */}
-                <div className="flex gap-4">
+                <div className="flex gap-3 sm:gap-4">
                   <div className="relative shrink-0">
-                    <div className="w-6 h-6 rounded-full bg-blue-500/20 border-2 border-blue-500 flex items-center justify-center">
-                      <div className="w-2 h-2 rounded-full bg-blue-400" />
+                    <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-blue-500/20 border-2 border-blue-500 flex items-center justify-center">
+                      <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-blue-400" />
                     </div>
                   </div>
-                  <div className="pt-1 flex-1 min-w-0">
-                    <p className="text-xs text-muted-foreground font-medium mb-1">
+                  <div className="pt-0.5 flex-1 min-w-0">
+                    <p className="text-[10px] sm:text-xs text-muted-foreground font-medium mb-0.5">
                       Destino
                     </p>
-                    <p className="text-sm font-medium wrap-break-word">
+                    <p className="text-xs sm:text-sm font-medium wrap-break-word">
                       {reserva.destination.address.text}
                     </p>
                   </div>
@@ -466,10 +378,10 @@ function ReservaCard({ reserva, index }: { reserva: Reserva; index: number }) {
               </div>
             </div>
 
-            {/* Booking Reference (solo para Advanced) */}
+            {/* Booking Reference */}
             {isReservaAdvanced(reserva) && reserva.bookingReference && (
-              <div className="text-xs text-muted-foreground bg-secondary/30 px-3 py-2 rounded-lg border border-border/30">
-                Referencia:{" "}
+              <div className="text-[10px] sm:text-xs text-muted-foreground bg-secondary/30 px-2 py-1.5 sm:px-3 sm:py-2 rounded-lg border border-border/30">
+                Ref:{" "}
                 <span className="font-mono font-semibold">
                   {reserva.bookingReference}
                 </span>
@@ -497,7 +409,7 @@ function Pagination({
   const pages = useMemo(() => {
     const items: (number | "ellipsis")[] = [];
 
-    if (totalPages <= 7) {
+    if (totalPages <= 5) {
       for (let i = 1; i <= totalPages; i++) items.push(i);
     } else {
       items.push(1);
@@ -516,20 +428,23 @@ function Pagination({
   if (totalPages <= 1) return null;
 
   return (
-    <div className="flex items-center justify-center gap-1 mt-6">
+    <div className="flex items-center justify-center gap-0.5 sm:gap-1 mt-4 sm:mt-6">
       <Button
         variant="ghost"
         size="icon"
-        className="h-8 w-8"
+        className="h-7 w-7 sm:h-8 sm:w-8"
         onClick={() => onPageChange(currentPage - 1)}
         disabled={currentPage === 1}
       >
-        <ChevronLeft className="h-4 w-4" />
+        <ChevronLeft className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
       </Button>
 
       {pages.map((page, i) =>
         page === "ellipsis" ? (
-          <span key={`ellipsis-${i}`} className="px-2 text-muted-foreground">
+          <span
+            key={`ellipsis-${i}`}
+            className="px-1.5 sm:px-2 text-muted-foreground text-sm"
+          >
             ...
           </span>
         ) : (
@@ -538,7 +453,7 @@ function Pagination({
             variant={currentPage === page ? "secondary" : "ghost"}
             size="icon"
             className={cn(
-              "h-8 w-8 text-sm",
+              "h-7 w-7 sm:h-8 sm:w-8 text-xs sm:text-sm",
               currentPage === page && "bg-secondary",
             )}
             onClick={() => onPageChange(page)}
@@ -551,11 +466,11 @@ function Pagination({
       <Button
         variant="ghost"
         size="icon"
-        className="h-8 w-8"
+        className="h-7 w-7 sm:h-8 sm:w-8"
         onClick={() => onPageChange(currentPage + 1)}
         disabled={currentPage === totalPages}
       >
-        <ChevronRight className="h-4 w-4" />
+        <ChevronRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
       </Button>
     </div>
   );
@@ -569,16 +484,13 @@ function LoadingSkeleton() {
     <div className="space-y-3">
       {[1, 2, 3, 4].map((i) => (
         <Card key={i} className="border border-border/50 bg-card/30">
-          <CardContent className="p-5">
-            <div className="flex items-start justify-between mb-4">
-              <div className="flex items-center gap-3">
-                <Skeleton className="h-8 w-24 rounded-lg" />
-                <Skeleton className="h-6 w-28 rounded-lg" />
-              </div>
-              <Skeleton className="h-6 w-32 rounded" />
+          <CardContent className="p-3 sm:p-4 lg:p-5">
+            <div className="flex flex-wrap items-center gap-2 mb-3 sm:mb-4">
+              <Skeleton className="h-6 w-16 sm:h-8 sm:w-24 rounded-lg" />
+              <Skeleton className="h-5 w-20 sm:h-6 sm:w-28 rounded-lg" />
             </div>
-            <Skeleton className="h-16 w-full rounded-lg mb-4" />
-            <Skeleton className="h-24 w-full rounded-lg" />
+            <Skeleton className="h-12 sm:h-14 lg:h-16 w-full rounded-lg mb-3 sm:mb-4" />
+            <Skeleton className="h-20 sm:h-24 w-full rounded-lg" />
           </CardContent>
         </Card>
       ))}
@@ -587,7 +499,7 @@ function LoadingSkeleton() {
 }
 
 // ===============================
-// PAGE - VERSIÓN CON SECCIONES
+// PAGE
 // ===============================
 export default function MisReservasPage() {
   const [authId, setAuthId] = useState<number | null>(null);
@@ -611,8 +523,6 @@ export default function MisReservasPage() {
     { refreshInterval: 30000 },
   );
 
-  // Las reservas ya vienen ordenadas del backend
-  // Advanced primero (por fecha ascendente), luego Archived (por fecha ascendente)
   const processedReservas = useMemo(() => {
     if (!data?.reservas) return [];
     return [...data.reservas];
@@ -627,7 +537,6 @@ export default function MisReservasPage() {
     });
   }, [processedReservas, filter]);
 
-  // Separar por tipo para mostrar con títulos
   const advancedReservas = useMemo(
     () => filteredReservas.filter((r) => r.type === "advanced"),
     [filteredReservas],
@@ -644,88 +553,36 @@ export default function MisReservasPage() {
     return filteredReservas.slice(start, start + ITEMS_PER_PAGE);
   }, [filteredReservas, currentPage]);
 
-  const stats = useMemo(() => {
-    const reservas = processedReservas;
-    return {
-      pendientes: reservas.filter((r) => getStatusKey(r) === "pendiente")
-        .length,
-      completadas: reservas.filter((r) => getStatusKey(r) === "completada")
-        .length,
-      canceladas: reservas.filter((r) => getStatusKey(r) === "cancelada")
-        .length,
-      total: reservas.length,
-    };
-  }, [processedReservas]);
-
   return (
     <div className="min-h-screen bg-background">
-      <div className="w-full max-w-6xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8">
+      <div className="w-full max-w-4xl mx-auto py-4 sm:py-6 lg:py-8 px-3 sm:px-4 lg:px-6 space-y-4 sm:space-y-6">
         {/* Header */}
         <motion.div
           initial={{ opacity: 0, y: -12 }}
           animate={{ opacity: 1, y: 0 }}
-          className="space-y-2"
+          className="space-y-1"
         >
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4">
             <div>
-              <h1 className="text-3xl font-semibold tracking-tight">
+              <h1 className="text-xl sm:text-2xl lg:text-3xl font-semibold tracking-tight">
                 Mis Reservas
               </h1>
-              <p className="text-sm text-muted-foreground mt-2">
-                Gestiona y realiza seguimiento de tus servicios de transporte
+              <p className="text-xs sm:text-sm text-muted-foreground mt-1">
+                Gestiona tus servicios de transporte
               </p>
             </div>
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              Actualización en vivo
+            <div className="flex items-center gap-2 text-[10px] sm:text-xs text-muted-foreground">
+              <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-500 animate-pulse" />
+              En vivo
             </div>
           </div>
         </motion.div>
-
-        {/* Stats Grid */}
-        {/* {!isLoading && stats.total > 0 && (
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.1 }}
-            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
-          >
-            <StatCard
-              value={stats.total}
-              label="Total de viajes"
-              icon={LayoutGrid}
-              accentColor="bg-blue-500/20 text-blue-400"
-              delay={0}
-            />
-            <StatCard
-              value={stats.pendientes}
-              label="Pendientes"
-              icon={Hourglass}
-              accentColor="bg-amber-500/20 text-amber-400"
-              delay={0.05}
-            />
-            <StatCard
-              value={stats.completadas}
-              label="Completados"
-              icon={CheckCircle2}
-              accentColor="bg-emerald-500/20 text-emerald-400"
-              delay={0.1}
-            />
-            <StatCard
-              value={stats.canceladas}
-              label="Cancelados"
-              icon={AlertCircle}
-              accentColor="bg-red-500/20 text-red-400"
-              delay={0.15}
-            />
-          </motion.div>
-        )} */}
 
         {/* Filter + List */}
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.25 }}
+          transition={{ delay: 0.1 }}
         >
           <Tabs
             value={filter}
@@ -733,35 +590,49 @@ export default function MisReservasPage() {
               setFilter(v as "todas" | "pendiente" | "completada" | "cancelada")
             }
           >
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-end gap-4 mb-6">
-              <TabsList className="bg-secondary/50 p-1 border border-border/30 flex items-center gap-1">
-                {/* Label fijo */}
-                <div className="flex items-center gap-2 px-3 mr-2">
-                  <LayoutGrid className="h-4 w-4 text-muted-foreground" />
-                  <span className="text-sm font-medium whitespace-nowrap">
-                    Tus viajes
+            {/* Tabs - Scrollable on mobile */}
+            <div className="mb-4 sm:mb-6">
+              <TabsList className="w-full sm:w-auto bg-secondary/50 p-0.5 sm:p-1 border border-border/30 h-auto flex-wrap sm:flex-nowrap overflow-x-auto">
+                <div className="hidden sm:flex items-center gap-2 px-2 sm:px-3">
+                  <LayoutGrid className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-muted-foreground" />
+                  <span className="text-xs sm:text-sm font-medium whitespace-nowrap">
+                    Viajes
                   </span>
-
                   {!isLoading && (
-                    <span className="text-xs text-muted-foreground bg-background/70 px-2 py-0.5 rounded-full font-medium">
+                    <span className="text-[10px] sm:text-xs text-muted-foreground bg-background/70 px-1.5 sm:px-2 py-0.5 rounded-full font-medium">
                       {filteredReservas.length}
                     </span>
                   )}
                 </div>
 
-                <TabsTrigger value="todas" className="text-xs">
+                <TabsTrigger
+                  value="todas"
+                  className="text-[10px] sm:text-xs px-2 sm:px-3 py-1.5 sm:py-2 flex-1 sm:flex-none"
+                >
                   Todas
+                  <span className="sm:hidden ml-1 text-muted-foreground">
+                    ({filteredReservas.length})
+                  </span>
                 </TabsTrigger>
 
-                <TabsTrigger value="pendiente" className="text-xs">
+                <TabsTrigger
+                  value="pendiente"
+                  className="text-[10px] sm:text-xs px-2 sm:px-3 py-1.5 sm:py-2 flex-1 sm:flex-none"
+                >
                   Pendientes
                 </TabsTrigger>
 
-                <TabsTrigger value="completada" className="text-xs">
+                <TabsTrigger
+                  value="completada"
+                  className="text-[10px] sm:text-xs px-2 sm:px-3 py-1.5 sm:py-2 flex-1 sm:flex-none"
+                >
                   Completadas
                 </TabsTrigger>
 
-                <TabsTrigger value="cancelada" className="text-xs">
+                <TabsTrigger
+                  value="cancelada"
+                  className="text-[10px] sm:text-xs px-2 sm:px-3 py-1.5 sm:py-2 flex-1 sm:flex-none"
+                >
                   Canceladas
                 </TabsTrigger>
               </TabsList>
@@ -774,11 +645,11 @@ export default function MisReservasPage() {
                 <>
                   <AnimatePresence mode="popLayout">
                     <div>
-                      {/* Mostrar sección de Advanced si hay */}
+                      {/* Advanced section */}
                       {advancedReservas.length > 0 && filter === "todas" && (
                         <>
                           <SectionTitle type="advanced" />
-                          <div className="space-y-3 mb-8">
+                          <div className="space-y-2 sm:space-y-3 mb-6">
                             {advancedReservas
                               .slice(0, ITEMS_PER_PAGE)
                               .map((reserva, index) => (
@@ -792,11 +663,11 @@ export default function MisReservasPage() {
                         </>
                       )}
 
-                      {/* Mostrar sección de Archived si hay */}
+                      {/* Archived section */}
                       {archivedReservas.length > 0 && filter === "todas" && (
                         <>
                           <SectionTitle type="archived" />
-                          <div className="space-y-3">
+                          <div className="space-y-2 sm:space-y-3">
                             {archivedReservas
                               .slice(0, ITEMS_PER_PAGE)
                               .map((reserva, index) => (
@@ -810,9 +681,9 @@ export default function MisReservasPage() {
                         </>
                       )}
 
-                      {/* Mostrar filtros específicos sin secciones */}
+                      {/* Filtered view */}
                       {filter !== "todas" && (
-                        <div className="space-y-3">
+                        <div className="space-y-2 sm:space-y-3">
                           {paginatedReservas.map((reserva, index) => (
                             <ReservaCard
                               key={`${reserva.reservationId}-${index}`}
@@ -833,7 +704,7 @@ export default function MisReservasPage() {
                         onPageChange={setCurrentPage}
                       />
 
-                      <p className="text-center text-xs text-muted-foreground mt-4">
+                      <p className="text-center text-[10px] sm:text-xs text-muted-foreground mt-3 sm:mt-4">
                         {(currentPage - 1) * ITEMS_PER_PAGE + 1} -{" "}
                         {Math.min(
                           currentPage * ITEMS_PER_PAGE,
@@ -845,13 +716,15 @@ export default function MisReservasPage() {
                   )}
                 </>
               ) : (
-                <Empty className="py-16 border border-border/50 rounded-xl bg-card/30">
+                <Empty className="py-12 sm:py-16 border border-border/50 rounded-xl bg-card/30">
                   <EmptyHeader>
                     <EmptyMedia variant="icon">
-                      <CalendarCheck className="h-5 w-5" />
+                      <CalendarCheck className="h-4 w-4 sm:h-5 sm:w-5" />
                     </EmptyMedia>
-                    <EmptyTitle className="text-base">Sin reservas</EmptyTitle>
-                    <EmptyDescription className="text-sm">
+                    <EmptyTitle className="text-sm sm:text-base">
+                      Sin reservas
+                    </EmptyTitle>
+                    <EmptyDescription className="text-xs sm:text-sm">
                       {filter === "todas"
                         ? "No tienes reservas registradas."
                         : `No hay reservas ${
